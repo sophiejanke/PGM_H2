@@ -66,7 +66,7 @@ struct ProductionInputs {
     double capacity_kW = 100; ///< The rated production capacity [kW] of the asset.
     
     double nominal_inflation_annual = 0.02; ///< The nominal, annual inflation rate to use in computing model economics.
-    double nominal_discount_annual = 0.08; ///< The nominal, annual discount rate to use in computing model economics.
+    double nominal_discount_annual = 0.04; ///< The nominal, annual discount rate to use in computing model economics.
     
     double replace_running_hrs = 90000; ///< The number of running hours after which the asset must be replaced.
     

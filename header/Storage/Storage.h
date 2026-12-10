@@ -157,8 +157,12 @@ class Storage {
         
         virtual double getAvailablekW(int, double) {return 0;}
         virtual double getAcceptablekW(int, double) {return 0;}
+        virtual double getAvailablekW(double) {return 0;}
+        virtual double getAcceptablekW(double) {return 0;}
         virtual double getMinELCapacitykW(double) {return 0;}
         virtual double getMinFCCapacitykW() {return 0;}
+        virtual double getMinimumChargingPowerkW(double) {return 0;}
+        virtual double getMinimumDischargingPowerkW() {return 0;}
         virtual bool EL_minruntime(int){return 0;}
         virtual bool FC_minruntime(int){return 0;}
         virtual void commitCurtailmentHydrogen(int, double, double){return;}

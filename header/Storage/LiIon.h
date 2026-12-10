@@ -164,8 +164,10 @@ class LiIon : public Storage {
         LiIon(int, double, LiIonInputs);
         void handleReplacement(int);
         
-        double getAvailablekW(int, double);
-        double getAcceptablekW(int, double);
+        double getAvailablekW(int, double) override;
+        double getAcceptablekW(int, double) override;
+        double getAvailablekW(double) override;
+        double getAcceptablekW(double) override;
         
         void commitCharge(int, double, double);
         double commitDischarge(int, double, double, double);

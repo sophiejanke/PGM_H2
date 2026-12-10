@@ -50,7 +50,10 @@ struct H2Inputs {
     
     double capital_cost = -1; ///< The capital cost of the asset (undefined currency). -1 is a sentinel value, which triggers a generic cost model on construction (in fact, any negative value here will trigger). Note that the generic cost model is in terms of Canadian dollars [CAD].
     double operation_maintenance_cost_kWh = -1; ///< The operation and maintenance cost of the asset [1/kWh] (undefined currency). This is a cost incurred per unit of energy charged/discharged. -1 is a sentinel value, which triggers a generic cost model on construction (in fact, any negative value here will trigger). Note that the generic cost model is in terms of Canadian dollars [CAD/kWh].
-    double h2system_operation_maintenance_cost_kWh = 0.06;
+    union {
+        double generic_operation_maintenance_cost_kWh = 0.06;
+        double h2system_operation_maintenance_cost_kWh; ///< Backward-compatible alias.
+    };
 
     double init_SOC = 0.5; ///< The initial state of charge of the asset.
     double min_SOC = 0.01; ///< The minimum state of charge of the asset. Will toggle is_depleted when reached.
@@ -60,31 +63,31 @@ struct H2Inputs {
     double replace_SOH_fc = 0.9; ///< The replacement state of health fo the fue cell component.
     double power_degradation_flag = false; ///< A flag which indicates whether or not power degradation should be modelled.
 
-    double kWh_kg_conversion = 33.3; ///< kWh per kg of hydrogen 
-    double fc_min_load_ratio = 0.25; ///< The fuel cell minimum load ratio.
-    double el_min_load_ratio = 0.1; ///< The electrolyzer minimum load ratio.
-    double fc_min_runtime = 0.1; ///< 5 minute runtime constraint 
-    double el_min_runtime = 0.1; ///< 5 minute runtime constraint 
-    double fc_ramp_loss = 0.0; ///< default a is no ramping limit on fuel cell
-    double el_ramp_loss = 0.1; ///< default is 10% x ramping ratio; ramping from 50-100kW = 0.1*0.5 = 5% charging power lost during ramping
+    union { double hydrogen_energy_content_kWh_per_kg = 33.3; double kWh_kg_conversion; };
+    union { double fuel_cell_minimum_load_ratio = 0.25; double fc_min_load_ratio; };
+    union { double electrolyzer_minimum_load_ratio = 0.1; double el_min_load_ratio; };
+    union { double fuel_cell_minimum_runtime_hrs = 0.1; double fc_min_runtime; };
+    union { double electrolyzer_minimum_runtime_hrs = 0.1; double el_min_runtime; };
+    union { double fuel_cell_ramp_loss = 0.0; double fc_ramp_loss; };
+    union { double electrolyzer_ramp_loss = 0.1; double el_ramp_loss; };
 
-    double el_capacity_kW = 200; ///< The electrolyzer power capacity [kW] of the asset. 
-    double el_quantity = 1; ///< The quantity of electrolyzer units (FOR FUTURE DEV)
-    double el_spec_consumption_kWh = 60; ///< kWh consumed per kg produced
-    double fc_capacity_kW = 100; ///< The fuel cell power capacity [kW] of the asset. 
-    double fc_quantity = 1; ///< The quantity of fuel cell units (FOR FUTURE DEV)
-    double fc_spec_consumption_kg = 0.055; ///< kg consumed per kWh produced.
-    double h2_tank_capacity_kg = 200; ///< The hydrogen tank capacity [kg] of the asset.
-    double h2_tank_cost_kg = 1200; ///< The capital cost per kg of the hydrogen storage tank.
+    union { double electrolyzer_capacity_kW = 200; double el_capacity_kW; };
+    union { double electrolyzer_quantity = 1; double el_quantity; };
+    union { double electrolyzer_specific_consumption_kWh_per_kg = 60; double el_spec_consumption_kWh; };
+    union { double fuel_cell_capacity_kW = 100; double fc_capacity_kW; };
+    union { double fuel_cell_quantity = 1; double fc_quantity; };
+    union { double fuel_cell_specific_consumption_kg_per_kWh = 0.055; double fc_spec_consumption_kg; };
+    union { double tank_capacity_kg = 200; double h2_tank_capacity_kg; };
+    union { double tank_capital_cost_per_kg = 1200; double h2_tank_cost_kg; };
     double compressor_spec_consumption_kWh = 2.5; ///< the specific consumption of the compression system [kWh/kg hydrogen]
-    double n_compressor = 0.7; ///< The efficiency of the compressor.
-    double compressor_cap_cost_kW = 2700; ///< capital cost per kW of electrolyzer of the compressor.
+    union { double compressor_efficiency = 0.7; double n_compressor; };
+    union { double compressor_capital_cost_per_kW = 2700; double compressor_cap_cost_kW; };
     bool compression_included = true; ///< indicator of if we want to include compression in system design or not.
     bool water_treatment_included = true; ///< An indicator whether or not to include water treatment considerations.
     bool external_hydrogen_load_included = false; ///< An indicator whether or not to consider an external hydrogen load.
     bool excess_hydrogen_potential_included = false; ///< An indicator whether or not to consider hydrogen production for curtailment.
-    double water_treatment_cap_cost = 200; ///< The capital cost per kg of water treatement.
-    double water_demand_L = 17.2; ///< Water demand per kg of hydrogen in L.
+    union { double water_treatment_capital_cost_per_kW = 200; double water_treatment_cap_cost; };
+    union { double water_demand_L_per_kg = 17.2; double water_demand_L; };
 
     double cp_air = 1005; ///< constant heat capacity of air [J/kg⋅K]
     double cp_el = 800; ///< constant heat capacity of the electrolyzer [J/kg⋅K]
@@ -127,7 +130,7 @@ class H2 : public Storage {
 
         std::string path_2_external_hydrogen_load_time_series; ///< A string defining the path to the external hydrogen load csv
 
-        double h2system_operation_maintenance_cost_kWh; ///< total hydrogen storage system O&M cost per kWh
+        union { double generic_operation_maintenance_cost_kWh; double h2system_operation_maintenance_cost_kWh; };
 
         double dynamic_h2_energy_capacity_kWh; ///< The dynamic (i.e. degrading) energy capacity [kWh] of the asset. 
         double dynamic_h2_power_capacity_kW; ///< The dynamic (i.e. degrading) power capacity [kW] of the asset.
@@ -140,29 +143,29 @@ class H2 : public Storage {
         double el_replacements; ///< Number of electrolyzer replacements.
         double fc_replacements; ///< Number of fuel cell replacements.
 
-        double el_capacity_kW; ///< The electrolyzer power capacity [kW] of the asset. 
-        double el_quantity;
-        double el_spec_consumption_kWh; 
+        union { double electrolyzer_capacity_kW; double el_capacity_kW; };
+        union { double electrolyzer_quantity; double el_quantity; };
+        union { double electrolyzer_specific_consumption_kWh_per_kg; double el_spec_consumption_kWh; };
         double el_spec_consumption_kWh_initial;
         double el_output_kg;
-        double fc_capacity_kW; ///< The fuel cell power capacity [kW] of the asset. 
-        double fc_quantity; 
+        union { double fuel_cell_capacity_kW; double fc_capacity_kW; };
+        union { double fuel_cell_quantity; double fc_quantity; };
         double fc_output_kW;
         double fc_consumption_kg;
-        double fc_spec_consumption_kg; 
+        union { double fuel_cell_specific_consumption_kg_per_kWh; double fc_spec_consumption_kg; };
         double fc_spec_consumption_kg_initial;
-        double h2_tank_capacity_kg; ///< The hydrogen tank capacity [kg] of the asset. 
-        double h2_tank_cost_kg;
+        union { double tank_capacity_kg; double h2_tank_capacity_kg; };
+        union { double tank_capital_cost_per_kg; double h2_tank_cost_kg; };
         double tank_level_kg; ///< The current amount of hydrogen [kg] in the asset.
         double compressor_spec_consumption_kWh; 
-        double n_compressor;
-        double compressor_cap_cost_kW;
+        union { double compressor_efficiency; double n_compressor; };
+        union { double compressor_capital_cost_per_kW; double compressor_cap_cost_kW; };
         bool compression_included;
         bool water_treatment_included;
         bool external_hydrogen_load_included;
         bool excess_hydrogen_potential_included;
-        double water_treatment_cap_cost;
-        double water_demand_L;
+        union { double water_treatment_capital_cost_per_kW; double water_treatment_cap_cost; };
+        union { double water_demand_L_per_kg; double water_demand_L; };
 
         double total_water_demand_kg; 
         double total_h2_produced_kg;
@@ -172,7 +175,7 @@ class H2 : public Storage {
         double fc_runtime_hrs;
         double fc_runtime_current_hrs;
         double fc_runtime_hrs_total;
-        double fc_min_runtime;
+        union { double fuel_cell_minimum_runtime_hrs; double fc_min_runtime; };
         bool fc_is_running;
         bool fc_min_runtime_enforced;
         double fc_runtime_enforced_total;
@@ -180,7 +183,7 @@ class H2 : public Storage {
         double el_runtime_hrs;
         double el_runtime_hrs_total;
         double el_runtime_current_hrs; 
-        double el_min_runtime;   
+        union { double electrolyzer_minimum_runtime_hrs; double el_min_runtime; };
         bool el_is_running;  
         bool el_min_runtime_enforced;
         double el_runtime_enforced_total;
@@ -193,15 +196,15 @@ class H2 : public Storage {
         double hysteresis_SOC;; ///< The state of charge the asset must achieve to toggle is_depleted.
         double max_SOC;
 
-        double n_fuelcell;
-        double n_electrolyzer;
-        double n_h2_overall;
-        double kWh_kg_conversion;
-        double fc_min_load_ratio; 
-        double el_min_load_ratio;
+        union { double fuel_cell_efficiency; double n_fuelcell; };
+        union { double electrolyzer_efficiency; double n_electrolyzer; };
+        union { double round_trip_efficiency; double n_h2_overall; };
+        union { double hydrogen_energy_content_kWh_per_kg; double kWh_kg_conversion; };
+        union { double fuel_cell_minimum_load_ratio; double fc_min_load_ratio; };
+        union { double electrolyzer_minimum_load_ratio; double el_min_load_ratio; };
     
-        double fc_ramp_loss;
-        double el_ramp_loss;
+        union { double fuel_cell_ramp_loss; double fc_ramp_loss; };
+        union { double electrolyzer_ramp_loss; double el_ramp_loss; };
 
         double cp_air; ///< constant heat capacity of air [kJ/kg⋅K]
         double cp_el; ///< constant heat capacity of the electrolyzer [J/kg⋅K]
@@ -232,10 +235,16 @@ class H2 : public Storage {
         bool EL_minruntime(int); // helper method to enforce EL minimum runtime constraint
         bool FC_minruntime(int); // helper method to enforce FC minimum runtime constraint
 
-        double getAcceptablekW(int, double); // communicates acceptable energy to controller class
-        double getAvailablekW(int, double); // communicates available energy to controller class
-        double getMinELCapacitykW(double); // communicates the electrolyzer minimum load ratio constraint  
-        double getMinFCCapacitykW(void); // communicates the fuel cell minimum load ratio constraint
+        double getAcceptablekW(int, double) override; // legacy, timestep-aware API
+        double getAvailablekW(int, double) override; // legacy, timestep-aware API
+        double getAcceptablekW(double) override; // generic Storage-compatible API
+        double getAvailablekW(double) override; // generic Storage-compatible API
+        double getMinELCapacitykW(double) override; // legacy hydrogen-specific API
+        double getMinFCCapacitykW(void) override; // legacy hydrogen-specific API
+        double getMinimumChargingPowerkW(double) override;
+        double getMinimumDischargingPowerkW(void) override;
+        void commitCharge(int, double, double) override;
+        double commitDischarge(int, double, double, double) override;
         void commitElectrolysis(int, double, double); // initiate running of el and fill tank 
         double commitFuelCell(int, double, double, double); // initiate running of fc and depleting tank
 

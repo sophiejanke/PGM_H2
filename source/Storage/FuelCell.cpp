@@ -20,6 +20,7 @@
 
 #include "../../header/Storage/FuelCell.h"
 #include <cmath> // For exp() and log()
+#include <stdexcept>
 
 // Temporarily... 
 // Consuming 2.5% of the energy in the process
@@ -31,6 +32,14 @@ FuelCell :: FuelCell(
 
 ) {
     //  1. check inputs
+    if (fuelcell_inputs.n_points <= 0) {
+        throw std::invalid_argument("FuelCellInputs.n_points must be greater than zero");
+    }
+    if (fuelcell_inputs.capital_cost_per_kW < 0 or
+        fuelcell_inputs.operation_maintenance_cost_kWh < 0 or
+        fuelcell_inputs.part_load_efficiency_factor < 0) {
+        throw std::invalid_argument("FuelCell cost and part-load inputs must be non-negative");
+    }
     this->n_points = fuelcell_inputs.n_points;
     this->fc_capital_cost_per_kW = fuelcell_inputs.fc_capital_cost_per_kW;
     this->fc_operation_maintenance_cost_kWh = fuelcell_inputs.fc_operation_maintenance_cost_kWh;
@@ -115,6 +124,12 @@ void FuelCell :: commitDischarge(
     double fc_power_capacity
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("FuelCell::commitDischarge timestep is out of range");
+    }
+    if (fc_power_capacity <= 0) {
+        throw std::invalid_argument("FuelCell::commitDischarge requires positive capacity");
+    }
     //  1. record ouput power
     fc_output_kW = discharging_kW; 
     this->fc_output_vec_kW[timestep] = fc_output_kW;
@@ -146,6 +161,13 @@ void FuelCell :: commitDraw(
     double fc_capacity
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("FuelCell::commitDraw timestep is out of range");
+    }
+    if (dt_hrs <= 0 or fc_spec_consumption_kg <= 0 or
+        fc_quantity <= 0 or fc_capacity <= 0) {
+        throw std::invalid_argument("FuelCell::commitDraw requires positive operating inputs");
+    }
     double fc_capacity_factor = fc_output_kW / fc_capacity;
     double n_100_capacity = (1/33.3)/fc_spec_consumption_kg;
     double n_capacity_factor = n_100_capacity * (1 + (this->B_capacity_factor * (1 - fc_capacity_factor)));
@@ -174,6 +196,12 @@ double FuelCell :: getQ_fc(
     double fc_output_kW
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("FuelCell::getQ_fc timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("FuelCell::getQ_fc requires a positive timestep duration");
+    }
     double Q_fc = 0;
 
     if (fc_consumption_kg > 0){
@@ -240,13 +268,19 @@ double FuelCell :: __getGenericOpMaintCost(void)
 
 double FuelCell :: fc_degradation(int timestep, double dt_hrs, double runtime_hrs)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("FuelCell::fc_degradation timestep is out of range");
+    }
+    if (dt_hrs <= 0 or runtime_hrs < 0) {
+        throw std::invalid_argument("FuelCell::fc_degradation received invalid operating inputs");
+    }
 
     double dD_dt = 0;
 
     if(this->fc_output_vec_kW[timestep] > 0){
         
         // Check for startup
-        if(this->fc_output_vec_kW[timestep-1] == 0){
+        if(timestep == 0 or this->fc_output_vec_kW[timestep-1] == 0){
         this->N_start_stop += 1;
         }
 

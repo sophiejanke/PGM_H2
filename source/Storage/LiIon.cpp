@@ -870,6 +870,11 @@ double LiIon :: getAvailablekW(int timestep, double dt_hrs)
     return available_kW;
 }   /* getAvailablekW() */
 
+double LiIon :: getAvailablekW(double dt_hrs)
+{
+    return this->getAvailablekW(0, dt_hrs);
+}
+
 // ---------------------------------------------------------------------------------- //
 
 
@@ -914,6 +919,11 @@ double LiIon :: getAcceptablekW(int timestep, double dt_hrs)
     
     return acceptable_kW;
 }   /* getAcceptablekW( */
+
+double LiIon :: getAcceptablekW(double dt_hrs)
+{
+    return this->getAcceptablekW(0, dt_hrs);
+}
 
 // ---------------------------------------------------------------------------------- //
 

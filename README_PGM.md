@@ -1,5 +1,8 @@
 # PGMcpp : PRIMED Grid Modelling (in C++)
 
+Hydrogen model users can find the descriptive, backward-compatible naming and
+generic storage integration guide in [docs/HYDROGEN_API.md](docs/HYDROGEN_API.md).
+
     Anthony Truelove MASc, P.Eng.
     email:   gears1763@tutanota.com
     github:  gears1763-2

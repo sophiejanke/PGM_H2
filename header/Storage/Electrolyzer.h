@@ -34,9 +34,9 @@
 struct ElectrolyzerInputs {
 
     double n_points = 8760*25;  // 25 years, project lifetime
-    double el_capital_cost_per_kW = 1600; // default capital cost per kW
-    double el_operation_maintenance_cost_kWh = 0.06; // default O&M cost per kWh
-    double B_capacity_factor = 0.1; // capacity factor lower limit
+    union { double capital_cost_per_kW = 1600; double el_capital_cost_per_kW; };
+    union { double operation_maintenance_cost_kWh = 0.06; double el_operation_maintenance_cost_kWh; };
+    union { double part_load_efficiency_factor = 0.1; double B_capacity_factor; };
     double k1 = 0.00001; // degradation constant 1, runtime hours multiplier
     double k2 = 0.0000207; // degradation constant 2, stop-start cycles multiplier
     double k3 = 0.00001; // degradation constant 3, average load ratio multiplier
@@ -60,13 +60,13 @@ class Electrolyzer {
     public:
         // 1. attributes 
         
-        double el_capital_cost_per_kW; // capital cost per kW
+        union { double capital_cost_per_kW; double el_capital_cost_per_kW; };
         double el_output_kg; // output of the electrolyzer in kg of hydrogen
         double el_draw_kW; // draw of the electrolyzer in kW 
         double charging_efficiency; // charging efficiency of electrolyzer 
         double n_points; // number of timeseries data points
-        double el_operation_maintenance_cost_kWh; // O&M cost per kW
-        double B_capacity_factor; // capacity factor lower limit
+        union { double operation_maintenance_cost_kWh; double el_operation_maintenance_cost_kWh; };
+        union { double part_load_efficiency_factor; double B_capacity_factor; };
         double el_SOH; // electrolyzer state of health
         double N_start_stop; // number of stop-start instances
         double sum_capacity_ratio; // sum for computation of average capacity ratio

@@ -72,7 +72,7 @@ struct DieselInputs {
     double operation_maintenance_cost_kWh = -1; ///< The operation and maintenance cost of the asset [1/kWh] (undefined currency). This is a cost incurred per unit of energy produced. -1 is a sentinel value, which triggers a generic cost model on construction (in fact, any negative value here will trigger). Note that the generic cost model is in terms of Canadian dollars [CAD/kWh].
     double fuel_cost_L = 1.70; ///< The cost of fuel [1/L] (undefined currency).
     
-    double minimum_load_ratio = 0.4; ///< The minimum load ratio of the asset. That is, when the asset is producing, it must produce at least this ratio of its rated capacity.
+    double minimum_load_ratio = 0.2; ///< The minimum load ratio of the asset. That is, when the asset is producing, it must produce at least this ratio of its rated capacity.
     double minimum_runtime_hrs = 4; ///< The minimum runtime [hrs] of the asset. This is the minimum time that must elapse between successive starts and stops.
     
     double linear_fuel_slope_LkWh = -1; ///< The slope [L/kWh] to use in computing linearized fuel consumption. This is fuel consumption per unit energy produced. -1 is a sentinel value, which triggers a generic fuel consumption model on construction (in fact, any negative value here will trigger).

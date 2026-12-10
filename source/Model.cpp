@@ -1347,12 +1347,14 @@ void Model :: writeResults(
         );
     }
 
-    // call on thermal energy model to write results and summary... 
-    this->thermal_model_ptr->__writeTimeSeries(
-        write_path,
-        &(this->electrical_load.time_vec_hrs),
-        max_lines
-    );
+    //  9. call out to ThermalModel only when one has been added
+    if (this->thermal_model_ptr != NULL) {
+        this->thermal_model_ptr->__writeTimeSeries(
+            write_path,
+            &(this->electrical_load.time_vec_hrs),
+            max_lines
+        );
+    }
 
     
     return;

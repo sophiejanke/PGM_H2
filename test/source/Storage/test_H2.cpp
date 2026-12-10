@@ -117,6 +117,41 @@ Storage* testConstruct_H2(void)
     return test_H2_ptr;
 }   /* testConstruct_H2() */
 
+
+void testClearNamingAndGenericAPI_H2(void)
+{
+    H2Inputs inputs;
+    inputs.electrolyzer_capacity_kW = 240;
+    inputs.fuel_cell_capacity_kW = 120;
+    inputs.tank_capacity_kg = 300;
+    inputs.hydrogen_energy_content_kWh_per_kg = 33.3;
+
+    testFloatEquals(inputs.el_capacity_kW, 240, __FILE__, __LINE__);
+    testFloatEquals(inputs.fc_capacity_kW, 120, __FILE__, __LINE__);
+    testFloatEquals(inputs.h2_tank_capacity_kg, 300, __FILE__, __LINE__);
+    testFloatEquals(inputs.kWh_kg_conversion, 33.3, __FILE__, __LINE__);
+
+    H2 h2(4, 1, inputs);
+    Storage* storage_ptr = &h2;
+
+    testFloatEquals(h2.el_capacity_kW, h2.electrolyzer_capacity_kW, __FILE__, __LINE__);
+    testFloatEquals(h2.fc_capacity_kW, h2.fuel_cell_capacity_kW, __FILE__, __LINE__);
+    testFloatEquals(
+        storage_ptr->getMinimumChargingPowerkW(1),
+        h2.getMinELCapacitykW(1),
+        __FILE__,
+        __LINE__
+    );
+    testFloatEquals(
+        storage_ptr->getMinimumDischargingPowerkW(),
+        h2.getMinFCCapacitykW(),
+        __FILE__,
+        __LINE__
+    );
+    testTruth(h2.electrolyzer.el_output_vec_kg.size() == 4, __FILE__, __LINE__);
+    testTruth(h2.fuelcell.fc_output_vec_kW.size() == 4, __FILE__, __LINE__);
+}
+
 // ---------------------------------------------------------------------------------- //
 
 
@@ -143,6 +178,19 @@ void testBadConstruct_H2(void)
         error_flag = false;
     } catch (...) {
         // Task failed successfully! =P
+    }
+    if (not error_flag) {
+        expectedErrorNotDetected(__FILE__, __LINE__);
+    }
+
+    error_flag = true;
+    try {
+        H2Inputs bad_H2_inputs;
+        bad_H2_inputs.fuel_cell_capacity_kW = 0;
+        H2 bad_H2(24, 1, bad_H2_inputs);
+        error_flag = false;
+    } catch (const std::invalid_argument&) {
+        // Expected.
     }
     if (not error_flag) {
         expectedErrorNotDetected(__FILE__, __LINE__);
@@ -177,6 +225,7 @@ int main(int argc, char** argv)
     
     try {
         testBadConstruct_H2();
+        testClearNamingAndGenericAPI_H2();
         
         // other test functions here
     }

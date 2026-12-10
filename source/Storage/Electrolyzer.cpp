@@ -19,12 +19,21 @@
 ///
 
 #include "../../header/Storage/Electrolyzer.h" 
+#include <stdexcept>
 
 Electrolyzer :: Electrolyzer(
 
     ElectrolyzerInputs electrolyzer_inputs
 ) {
     //  1. check inputs
+    if (electrolyzer_inputs.n_points <= 0) {
+        throw std::invalid_argument("ElectrolyzerInputs.n_points must be greater than zero");
+    }
+    if (electrolyzer_inputs.capital_cost_per_kW < 0 or
+        electrolyzer_inputs.operation_maintenance_cost_kWh < 0 or
+        electrolyzer_inputs.part_load_efficiency_factor < 0) {
+        throw std::invalid_argument("Electrolyzer cost and part-load inputs must be non-negative");
+    }
     this->n_points = electrolyzer_inputs.n_points;
     this->el_capital_cost_per_kW = electrolyzer_inputs.el_capital_cost_per_kW;
     this->el_operation_maintenance_cost_kWh = electrolyzer_inputs.el_operation_maintenance_cost_kWh;
@@ -108,6 +117,12 @@ void Electrolyzer :: commitCharge(
     double el_capacity_kW
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("Electrolyzer::commitCharge timestep is out of range");
+    }
+    if (dt_hrs <= 0 or el_spec_consumption_kWh <= 0 or el_capacity_kW <= 0) {
+        throw std::invalid_argument("Electrolyzer::commitCharge requires positive time, consumption, and capacity");
+    }
     //  1. record electrolyzer output (kg)
     double n_100_capacity = 33.3 / el_spec_consumption_kWh;
     double n_capacity_factor = n_100_capacity*(1+(this->B_capacity_factor*(1-(charging_kW/el_capacity_kW))));
@@ -135,6 +150,9 @@ void Electrolyzer :: commitDraw(
     double charging_kW
 )   
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("Electrolyzer::commitDraw timestep is out of range");
+    }
     //  2. record electrolyzer power consumption
     this->el_draw_vec_kW[timestep] = charging_kW;  
 
@@ -155,6 +173,12 @@ double Electrolyzer :: getQ_el(
     double el_production_kg
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("Electrolyzer::getQ_el timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("Electrolyzer::getQ_el requires a positive timestep duration");
+    }
     double Q_el = 0;
 
     //  1. record electrolyzer output (kg)
@@ -224,13 +248,19 @@ double Electrolyzer :: __getGenericOpMaintCost(void)
 
 double Electrolyzer :: el_degradation(int timestep, double dt_hrs, double runtime_hrs, double el_capacity_kW)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("Electrolyzer::el_degradation timestep is out of range");
+    }
+    if (dt_hrs <= 0 or runtime_hrs < 0 or el_capacity_kW <= 0) {
+        throw std::invalid_argument("Electrolyzer::el_degradation received invalid operating inputs");
+    }
 
     double dD_dt = 0;
 
     if(this->el_draw_vec_kW[timestep] > 0){
         
         // Check for startup
-        if(this->el_draw_vec_kW[timestep-1] == 0){
+        if(timestep == 0 or this->el_draw_vec_kW[timestep-1] == 0){
         this->N_start_stop += 1;
         }
 

@@ -88,6 +88,54 @@ void H2 :: __checkInputs(H2Inputs h2_inputs)
         throw std::invalid_argument(error_str);
     }
 
+    if (h2_inputs.min_SOC > h2_inputs.hysteresis_SOC or
+        h2_inputs.hysteresis_SOC > h2_inputs.max_SOC or
+        h2_inputs.init_SOC < h2_inputs.min_SOC or
+        h2_inputs.init_SOC > h2_inputs.max_SOC) {
+        throw std::invalid_argument(
+            "H2Inputs must satisfy min_SOC <= hysteresis_SOC <= max_SOC and place init_SOC within those limits"
+        );
+    }
+    if (h2_inputs.hydrogen_energy_content_kWh_per_kg <= 0 or
+        h2_inputs.electrolyzer_capacity_kW <= 0 or
+        h2_inputs.electrolyzer_quantity <= 0 or
+        h2_inputs.electrolyzer_specific_consumption_kWh_per_kg <= 0 or
+        h2_inputs.fuel_cell_capacity_kW <= 0 or
+        h2_inputs.fuel_cell_quantity <= 0 or
+        h2_inputs.fuel_cell_specific_consumption_kg_per_kWh <= 0 or
+        h2_inputs.tank_capacity_kg <= 0) {
+        throw std::invalid_argument(
+            "Hydrogen conversion, component capacity, quantity, consumption, and tank inputs must be greater than zero"
+        );
+    }
+    if (h2_inputs.fuel_cell_minimum_load_ratio < 0 or
+        h2_inputs.fuel_cell_minimum_load_ratio > 1 or
+        h2_inputs.electrolyzer_minimum_load_ratio < 0 or
+        h2_inputs.electrolyzer_minimum_load_ratio > 1 or
+        h2_inputs.fuel_cell_ramp_loss < 0 or h2_inputs.fuel_cell_ramp_loss > 1 or
+        h2_inputs.electrolyzer_ramp_loss < 0 or h2_inputs.electrolyzer_ramp_loss > 1 or
+        h2_inputs.replace_SOH_el < 0 or h2_inputs.replace_SOH_el > 1 or
+        h2_inputs.replace_SOH_fc < 0 or h2_inputs.replace_SOH_fc > 1) {
+        throw std::invalid_argument("Hydrogen ratios, ramp losses, and replacement SOH values must be in [0, 1]");
+    }
+    if (h2_inputs.fuel_cell_minimum_runtime_hrs < 0 or
+        h2_inputs.electrolyzer_minimum_runtime_hrs < 0 or
+        h2_inputs.tank_capital_cost_per_kg < 0 or
+        h2_inputs.compressor_spec_consumption_kWh < 0 or
+        h2_inputs.compressor_capital_cost_per_kW < 0 or
+        h2_inputs.water_treatment_capital_cost_per_kW < 0 or
+        h2_inputs.water_demand_L_per_kg < 0 or
+        h2_inputs.generic_operation_maintenance_cost_kWh < 0) {
+        throw std::invalid_argument("Hydrogen runtime, cost, consumption, and demand inputs must be non-negative");
+    }
+    if (h2_inputs.compressor_efficiency <= 0 or h2_inputs.compressor_efficiency > 1) {
+        throw std::invalid_argument("H2Inputs.compressor_efficiency must be in (0, 1]");
+    }
+    if (h2_inputs.external_hydrogen_load_included and
+        h2_inputs.path_2_external_hydrogen_load_time_series.empty()) {
+        throw std::invalid_argument("An external hydrogen load path is required when the load is enabled");
+    }
+
     
     
     return;
@@ -530,10 +578,10 @@ Storage(
     this->type = StorageType :: H2_SYS; 
     this->type_str = "H2_SYS"; 
 
-    this->electrolyzer = Electrolyzer(h2_inputs.electrolyzer_inputs);
-    this->fuelcell = FuelCell(h2_inputs.fuelcell_inputs);
     h2_inputs.electrolyzer_inputs.n_points = n_points;
     h2_inputs.fuelcell_inputs.n_points = n_points;
+    this->electrolyzer = Electrolyzer(h2_inputs.electrolyzer_inputs);
+    this->fuelcell = FuelCell(h2_inputs.fuelcell_inputs);
 
     this->external_hydrogen_load_included = h2_inputs.external_hydrogen_load_included;
 
@@ -735,6 +783,9 @@ void H2 :: handleReplacement_fc(int timestep)
 
 bool H2 :: EL_minruntime(int timestep)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::EL_minruntime timestep is out of range");
+    }
     // check if electrolyser is currently running (in previous timestep)
     el_min_runtime_enforced = false;
 
@@ -777,6 +828,9 @@ bool H2 :: EL_minruntime(int timestep)
 
 bool H2 :: FC_minruntime(int timestep)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::FC_minruntime timestep is out of range");
+    }
     // Helper method (private) to handle the starting/stopping of the hydrogen asset. 
     fc_min_runtime_enforced = false;
 
@@ -819,6 +873,9 @@ bool H2 :: FC_minruntime(int timestep)
 
 double H2 :: getMinELCapacitykW(double dt_hrs) // ---------------------------------------------------------------------------------- //
 {
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::getMinELCapacitykW requires a positive timestep duration");
+    }
     // get extra power neede for compression phase
     double compression_consumption_kW = this->getCompressorPowerkW(dt_hrs);
 
@@ -843,6 +900,12 @@ double H2 :: getMinELCapacitykW(double dt_hrs) // ------------------------------
 
 double H2 :: getAcceptablekW(int timestep, double dt_hrs) 
 {   
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::getAcceptablekW timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::getAcceptablekW requires a positive timestep duration");
+    }
     //  1. compute acceptable energy and compression power
     double max_charge_kWh = this->max_SOC * this->h2_tank_capacity_kg * this->el_spec_consumption_kWh;
     double compression_consumption_kW = this->getCompressorPowerkW(dt_hrs);
@@ -862,6 +925,11 @@ double H2 :: getAcceptablekW(int timestep, double dt_hrs)
     
     return acceptable_power_kW;
 }   /* getAcceptablekW( */ 
+
+double H2 :: getAcceptablekW(double dt_hrs)
+{
+    return this->getAcceptablekW(0, dt_hrs);
+}
 
 // ---------------------------------------------------------------------------------- //
 
@@ -898,6 +966,12 @@ double H2 :: getMinFCCapacitykW() // -------------------------------------------
 
 double H2 :: getAvailablekW(int timestep, double dt_hrs) // get available energy in tank
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::getAvailablekW timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::getAvailablekW requires a positive timestep duration");
+    }
     
     //  1. get min charge (kWh)
     double min_charge_kWh = this->min_SOC * this->dynamic_h2_energy_capacity_kWh;
@@ -928,6 +1002,21 @@ double H2 :: getAvailablekW(int timestep, double dt_hrs) // get available energy
     return available_kW;
 }   /* getAvailablekW() */ 
 
+double H2 :: getAvailablekW(double dt_hrs)
+{
+    return this->getAvailablekW(0, dt_hrs);
+}
+
+double H2 :: getMinimumChargingPowerkW(double dt_hrs)
+{
+    return this->getMinELCapacitykW(dt_hrs);
+}
+
+double H2 :: getMinimumDischargingPowerkW(void)
+{
+    return this->getMinFCCapacitykW();
+}
+
 // ---------------------------------------------------------------------------------- //
 
 
@@ -957,6 +1046,12 @@ void H2 :: commitElectrolysis(
     double charging_kW
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::commitElectrolysis timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::commitElectrolysis requires a positive timestep duration");
+    }
     //  1. get additional power input needed for compression 
     double compression_consumption_kW = this->getCompressorPowerkW(dt_hrs);
 
@@ -972,7 +1067,9 @@ void H2 :: commitElectrolysis(
 
     //  3. compute efficiency lost in ramping up of Electrolysis
     //      get previous timestep power capacity 
-    double previous_power_capacity_kW = this->charging_power_vec_kW[timestep - 1];
+    double previous_power_capacity_kW = timestep > 0
+        ? this->charging_power_vec_kW[timestep - 1]
+        : 0;
     //      check if electrolyzer is ramping up 
     if(this->charging_power_vec_kW[timestep] > previous_power_capacity_kW){
         // computer % capacity ramp 
@@ -1035,6 +1132,11 @@ void H2 :: commitElectrolysis(
     return;
 }   /* commitElectrolysis() */
 
+void H2 :: commitCharge(int timestep, double dt_hrs, double charging_kW)
+{
+    this->commitElectrolysis(timestep, dt_hrs, charging_kW);
+}
+
 // ---------------------------------------------------------------------------------- //
 
 // ---------------------------------------------------------------------------------- //
@@ -1067,6 +1169,12 @@ double H2 :: commitFuelCell(
     double load_kW
 )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::commitFuelCell timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::commitFuelCell requires a positive timestep duration");
+    }
     //  1. record discharging power
     this->discharging_power_vec_kW[timestep] = discharging_kW;
     this->total_discharge_kWh += discharging_kW * dt_hrs;
@@ -1127,6 +1235,16 @@ double H2 :: commitFuelCell(
     return load_kW;
 }   /* commitDischarge() */
 
+double H2 :: commitDischarge(
+    int timestep,
+    double dt_hrs,
+    double discharging_kW,
+    double load_kW
+)
+{
+    return this->commitFuelCell(timestep, dt_hrs, discharging_kW, load_kW);
+}
+
 // ---------------------------------------------------------------------------------- //
 
 ///
@@ -1146,6 +1264,9 @@ double H2 :: getThermalOutput(
     double dt_hrs
 ) 
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::getThermalOutput timestep is out of range");
+    }
     // get  fuel cell thermal energy output for thermal energy modelling
     double thermal_output_kW  = this->fuelcell.Q_fc_vec_kW[timestep] + this->electrolyzer.Q_el_vec_kW[timestep];
 
@@ -1225,15 +1346,24 @@ void H2 :: getExternalHydrogenLoadkg(std::string path_2_external_hydrogen_load_t
 
     this->path_2_external_hydrogen_load_time_series = path_2_external_hydrogen_load_time_series;
 
-    //  3. read in temperature data, 
-    this->n_points = 0;
+    // Read and validate the external load without changing the model horizon.
+    std::vector<double> hydrogen_load_values;
+    hydrogen_load_values.reserve(this->n_points);
     double time_hrs = 0;
     double hydrogen_load = 0;
     
-    while (CSV.read_row(time_hrs, hydrogen_load)) {       
-        this->hydrogen_load_vec_kg.push_back(hydrogen_load);        
-        this->n_points++;
+    while (CSV.read_row(time_hrs, hydrogen_load)) {
+        if (hydrogen_load < 0) {
+            throw std::invalid_argument("External hydrogen loads must be non-negative");
+        }
+        hydrogen_load_values.push_back(hydrogen_load);
     }
+    if (static_cast<int>(hydrogen_load_values.size()) != this->n_points) {
+        throw std::invalid_argument(
+            "External hydrogen load length must match the model time-series length"
+        );
+    }
+    this->hydrogen_load_vec_kg = hydrogen_load_values;
 
     return;
 }   /* getExternalHydrogenLoadkg() */
@@ -1249,6 +1379,12 @@ void H2 :: getExternalHydrogenLoadkg(std::string path_2_external_hydrogen_load_t
 
 double H2 :: commitExternalHydrogenLoadkg(int timestep, double dt_hrs)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::commitExternalHydrogenLoadkg timestep is out of range");
+    }
+    if (dt_hrs <= 0) {
+        throw std::invalid_argument("H2::commitExternalHydrogenLoadkg requires a positive timestep duration");
+    }
     double charging_kW = 0;
     this->making_hydrogen_for_external_load = false;
 
@@ -1301,6 +1437,12 @@ double H2 :: commitExternalHydrogenLoadkg(int timestep, double dt_hrs)
 
 void H2 :: commitCurtailmentHydrogen(int timestep, double dt_hrs, double unused_curtailment)
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::commitCurtailmentHydrogen timestep is out of range");
+    }
+    if (dt_hrs <= 0 or unused_curtailment < 0) {
+        throw std::invalid_argument("Curtailment hydrogen requires positive time and non-negative curtailment");
+    }
 
     // run electrolysis methods if we are considering curtailment hydrogen potential AND Tank is already full
     if(excess_hydrogen_potential_included && (this->tank_level_kg >= (this->max_SOC * this->h2_tank_capacity_kg))){
@@ -1347,6 +1489,12 @@ void H2 :: getWaterDemand(
     double el_output_kg
     )
 {
+    if (timestep < 0 or timestep >= this->n_points) {
+        throw std::out_of_range("H2::getWaterDemand timestep is out of range");
+    }
+    if (el_output_kg < 0) {
+        throw std::invalid_argument("H2::getWaterDemand requires non-negative hydrogen production");
+    }
     double water_demand_kg = el_output_kg*this->water_demand_L;
     this->water_demand_vec_kg[timestep] = water_demand_kg;
     this->total_water_demand_kg += water_demand_kg;
